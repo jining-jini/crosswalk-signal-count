@@ -1,8 +1,8 @@
 /* =====================================================================
-   1. 데이터  (시각은 모두 한국 시각, "시:분:초")
+   1. 데이터  (시각은 모두 한국 시각. 신호 시각은 "차량 녹색" 기준)
    ===================================================================== */
 
-// 횡단보도 5개. x, y = 지도 위 동그라미 중심 (지도 가로·세로의 %), tx, ty = 시각 두 줄 위치
+// 횡단보도(방향) 5개. x, y = 지도 위 동그라미 중심 (지도 가로·세로의 %), tx, ty = 시각 두 줄 위치
 const CROSSWALKS = {
   1: { name: "정문약국 앞",   x: 46.3, y: 41.1, tx: 50.6, ty: 37.9 },
   2: { name: "빽다방 앞",     x: 64.0, y: 46.9, tx: 68.2, ty: 43.6 },
@@ -17,32 +17,60 @@ const CENTER = {
   y: Object.values(CROSSWALKS).reduce((a, c) => a + c.y, 0) / 5,   // 지도 세로의 %
 };
 
-// 켜지는 순서 (시계방향)
-const ORDER = [5, 1, 2, 3, 4];
+// 한 바퀴 순서: 4번에서 시작 (제어기가 4번 녹색부터 바퀴를 세고, 전환도 4번부터 시작)
+const ORDER = [4, 5, 1, 2, 3];
 
-// 신호 계획. g = 녹색 시간, d = 꺼지고 다음 번호가 켜질 때까지 (초)
+// 시간표 계획 (주기 C초짜리 바퀴가 계속 반복)
+//   base = 그날 0시부터 세어서, 4번 녹색이 켜지는 위치 (C로 나눈 나머지, 초)
+//   g[n] = [녹색 켜짐, 녹색 꺼짐(노란불)]  4번 녹색 켜짐을 0초로 놓은 값
 const PLANS = {
-  day: {   // 180초. 11/17 19:47 영상 실측
-    C: 180,
-    g: { 5: 21.83, 1: 32.80, 2: 25.79, 3: 27.80, 4: 32.82 },
-    d: { 5:  5.15, 1:  7.22, 2:  5.22, 3: 14.18, 4:  7.13 },
+  evening: {   // 180초. 11/17 영상(1번 22:56:30.5~22:57:05.5), 11/18 영상(4번 23:01:23.5), 11/17 19:47 보행 영상
+    C: 180, base: 83.5, label: "저녁 계획",
+    g: { 4: [0, 35.0], 5: [40.0, 64.0], 1: [67.0, 102.0], 2: [107.0, 135.0], 3: [138.0, 168.0] },
   },
-  night: { // 170초. 11/14 06:24 영상 실측
-    C: 170,
-    g: { 5: 21.87, 1: 32.80, 2: 25.79, 3: 27.80, 4: 32.82 },
-    d: { 5:  5.18, 1:  6.24, 2:  5.19, 3:  5.20, 4:  7.13 },
+  night: {     // 170초. 11/18 23시 영상 + 11/19 자정 영상 (매일 0시 기준으로 같은 위치)
+    C: 170, base: 149.8, label: "밤 계획",
+    g: { 4: [0, 33.95], 5: [38.05, 63.0], 1: [67.1, 101.0], 2: [105.1, 133.0], 3: [137.1, 166.0] },
   },
 };
 
-// 하루 종일 180초 하나로 계산 (주간·야간 계획 구분 없음)
-// 기준: 11/18 13:11:40.0 3번 녹색 켜짐 (영상 실측). 180초는 하루에 딱 480번이라 매일 같은 시각에 반복
-const SEGMENTS = [
-  { from: "00:00:00", to: "24:00:00", plan: "day", ref: { n: 3, at: "13:11:40.0" }, label: "180초 고정",
-    src: "11/18 13:11:40.0 3번 녹색 (영상 실측)", guess: "실제 신호는 23:00~07:00 무렵 170초로 바뀌므로 그 시간대엔 안 맞음" },
+// 전환 바퀴: 영상에서 직접 잰 녹색 [켜짐, 꺼짐] (매일 같은 시각에 똑같이 일어남)
+const TRANSITIONS = {
+  t00: {   // 자정 맞춤: 4번 녹색부터 한 바퀴 210초 (평소 170초 + 40초, 방향마다 7~9초씩)
+    label: "자정 맞춤 바퀴 (210초)", src: "11/19 자정 영상",
+    g: {
+      4: ["00:01:49.9", "00:02:31.9"],
+      5: ["00:02:36.0", "00:03:07.9"],
+      1: ["00:03:12.0", "00:03:54.9"],
+      2: ["00:03:59.0", "00:04:34.9"],
+      3: ["00:04:39.0", "00:05:15.9"],
+    },
+  },
+  t23: {   // 저녁 → 밤: 4번 녹색부터 한 바퀴 226초 (방향마다 10~12초씩)
+    label: "23시 전환 바퀴 (226초)", src: "11/17·18 23시 영상",
+    g: {
+      4: ["23:01:23.5", "23:02:08.5"],
+      5: ["23:02:12.6", "23:02:47.5"],
+      1: ["23:02:51.6", "23:03:38.6"],
+      2: ["23:03:42.6", "23:04:21.5"],
+      3: ["23:04:25.6", "23:05:05.5"],
+    },
+  },
+};
+
+// 하루 시간표 (그날 0시 기준. "24:01:48" 처럼 24시를 넘는 값은 다음날 새벽까지 이어짐)
+// 경계는 4번 녹색이 켜지기 조금 전으로 잡음 (전환은 항상 4번 녹색부터 시작)
+const DAY_PLAN = [
+  { type: "trans", id: "t00", from: "00:01:48",   to: "00:05:18" },
+  { type: "grid",  plan: "night",   from: "00:05:18",   to: "08:04:08" },
+  { type: "grid",  plan: "evening", from: "08:04:08",   to: "23:01:21.5",
+    note: "낮 계획 미반영", src: "낮(08:04~저녁 전)은 오전·낮 계획이 아직 안 들어가서 저녁 계획으로 표시 — 이 시간엔 틀림" },
+  { type: "trans", id: "t23", from: "23:01:21.5", to: "23:05:08" },
+  { type: "grid",  plan: "night",   from: "23:05:08",   to: "24:01:48" },   // 자정을 넘어 다음날 00:01:48까지
 ];
 
 /* =====================================================================
-   2. 계산
+   2. 계산  (녹색 구간 목록을 미리 만들어 두고, 지금 시각으로 찾기)
    ===================================================================== */
 
 const KST = 9 * 3600 * 1000;
@@ -50,55 +78,63 @@ const sec = hms => { const [h, m, s] = hms.split(":").map(Number); return h * 36
 const todOf = ms => (((ms + KST) / 1000) % 86400 + 86400) % 86400;   // 한국 자정부터 지난 초
 const dayStartOf = ms => ms - todOf(ms) * 1000;                        // 그날 한국 자정 (ms)
 
-// 계획마다: 5번 녹색 켜짐을 0초로 놓고 각 번호의 녹색 시작 s, 끝 e
-// 한 바퀴씩 잰 값의 합계(S)를 실제 주기(C)에 맞게 비례로 조정
-for (const P of Object.values(PLANS)) {
-  P.S = ORDER.reduce((a, n) => a + P.g[n] + P.d[n], 0);
-  const f = P.C / P.S;
-  P.s = {}; P.e = {};
-  let t = 0;
-  for (const n of ORDER) { P.s[n] = t; P.e[n] = t + P.g[n] * f; t += (P.g[n] + P.d[n]) * f; }
-}
-for (const seg of SEGMENTS) {
-  seg.a = sec(seg.from); seg.b = sec(seg.to);
-  if (seg.plan) {
-    const P = PLANS[seg.plan];
-    seg.A = sec(seg.ref.at) - P.s[seg.ref.n];   // 5번 녹색이 켜지는 한 시각 (자정 기준 초)
-  }
-}
-const segAt = tod => SEGMENTS.find(s => tod >= s.a && tod < s.b);
+for (const seg of DAY_PLAN) { seg.a = sec(seg.from); seg.b = sec(seg.to); }
 
-// n번이 녹색으로 켜지는 시각을 fromMs 이후로 count개 (시간표 경계를 넘어가도 계산)
-function greenOns(n, fromMs, count) {
-  const out = [];
-  let day0 = dayStartOf(fromMs);
-  for (let guard = 0; guard < 20 && out.length < count; guard++) {
-    for (const seg of SEGMENTS) {
-      if (!seg.plan) continue;
+// 하루치 녹색 구간 만들기. d0 = 그날 한국 0시 (ms)
+function buildDay(d0, out, segs) {
+  for (const seg of DAY_PLAN) {
+    segs.push({ a: d0 + seg.a * 1000, b: d0 + seg.b * 1000, seg });
+    if (seg.type === "trans") {
+      const T = TRANSITIONS[seg.id];
+      for (const n of ORDER) {
+        const [on, off] = T.g[n];
+        out[n].push({ on: d0 + sec(on) * 1000, off: d0 + sec(off) * 1000 });
+      }
+    } else {
       const P = PLANS[seg.plan];
-      const lo = Math.max(day0 + seg.a * 1000, fromMs), hi = day0 + seg.b * 1000;
-      if (lo >= hi) continue;
-      const base = day0 + (seg.A + P.s[n]) * 1000;            // 기준이 되는 녹색 시각
-      let m = Math.ceil((lo - base) / (P.C * 1000));
-      for (let t = base + m * P.C * 1000; t < hi && out.length < count; t += P.C * 1000) out.push(t);
-      if (out.length >= count) break;
+      for (const n of ORDER) {
+        const [r0, r1] = P.g[n];
+        let t = P.base + r0 + Math.ceil((seg.a - P.base - r0) / P.C) * P.C;   // 구간 안 첫 켜짐
+        for (; t < seg.b; t += P.C) out[n].push({ on: d0 + t * 1000, off: d0 + (t + r1 - r0) * 1000 });
+      }
     }
-    day0 += 86400 * 1000;
   }
-  return out;
 }
 
-// 지금 n번 상태
+// 어제~모레 구간을 만들어 두고, 날짜가 바뀌면 다시 만듦
+let cache = { day: null, g: null, segs: null };
+function ensure(nowMs) {
+  const d0 = dayStartOf(nowMs);
+  if (cache.day === d0) return;
+  const g = { 1: [], 2: [], 3: [], 4: [], 5: [] }, segs = [];
+  for (let k = -1; k <= 2; k++) buildDay(d0 + k * 86400 * 1000, g, segs);
+  for (const n of ORDER) g[n].sort((x, y) => x.on - y.on);
+  cache = { day: d0, g, segs };
+}
+
+// 지금 n번 상태: 녹색인지, 남은 초, 다음·다다음 녹색 켜짐
 function stateNow(n, nowMs) {
-  const seg = segAt(todOf(nowMs));
-  const next = greenOns(n, nowMs, 2);
-  if (!seg.plan) return { known: false, next };
+  ensure(nowMs);
+  const list = cache.g[n];
+  let green = false, left = 0;
+  const next = [];
+  for (const iv of list) {
+    if (iv.on <= nowMs && nowMs < iv.off) { green = true; left = (iv.off - nowMs) / 1000; }
+    if (iv.on > nowMs) { next.push(iv.on); if (next.length === 2) break; }
+  }
+  if (!green) left = (next[0] - nowMs) / 1000;
+  return { known: true, green, left, next };
+}
+
+// 지금 어느 구간인지 (화면 아래 줄 표시용)
+function segNow(nowMs) {
+  ensure(nowMs);
+  const s = cache.segs.find(x => x.a <= nowMs && nowMs < x.b);
+  if (!s) return "";
+  const seg = s.seg;
+  if (seg.type === "trans") return TRANSITIONS[seg.id].label;
   const P = PLANS[seg.plan];
-  let phi = (todOf(nowMs) - seg.A) % P.C; if (phi < 0) phi += P.C;
-  const green = phi >= P.s[n] && phi < P.e[n];
-  const left = green ? P.e[n] - phi : (next[0] - nowMs) / 1000;
-  const known = true;   // 180초 하나로만 계산하므로 항상 계산 가능
-  return { known, green, left, next, seg };
+  return `${P.label} (${P.C}초)` + (seg.note ? ` · ${seg.note}` : "");
 }
 
 /* =====================================================================
@@ -261,13 +297,17 @@ for (const n of [1, 2, 3, 4, 5]) {
 }
 
 // 근거 표
-document.getElementById("segTable").innerHTML = SEGMENTS.map(s =>
-  `<tr><td>${s.from.slice(0, 5)} ~ ${s.to.slice(0, 5)}<br><small>${s.label}</small></td>
-   <td>${s.plan ? PLANS[s.plan].C + "초" : "–"}</td>
-   <td>${s.src}${s.guess ? `<br><small>※ ${s.guess}</small>` : ""}</td></tr>`).join("");
-document.getElementById("cwTable").innerHTML = ORDER.map(n =>
-  `<tr><td>${n}번 ${CROSSWALKS[n].name}</td><td>${PLANS.day.g[n].toFixed(1)}초</td>
-   <td>${PLANS.day.d[n].toFixed(1)} / ${PLANS.night.d[n].toFixed(1)}초</td></tr>`).join("");
+const hm = s => { const v = sec(s) % 86400; return `${pad(Math.floor(v / 3600))}:${pad(Math.floor(v / 60) % 60)}`; };
+document.getElementById("segTable").innerHTML = DAY_PLAN.map(s => {
+  const T = s.type === "trans" ? TRANSITIONS[s.id] : null, P = s.type === "grid" ? PLANS[s.plan] : null;
+  const len = T ? "한 바퀴만 길게" : P.C + "초";
+  const src = T ? T.src : (s.src || (s.plan === "night" ? "0시 기준 4번 녹색 149.8초째, 11/18·19 영상" : "11/17·18 영상"));
+  return `<tr><td>${hm(s.from)} ~ ${hm(s.to)}<br><small>${T ? T.label : P.label}</small></td><td>${len}</td><td>${src}</td></tr>`;
+}).join("");
+document.getElementById("cwTable").innerHTML = ORDER.map(n => {
+  const e = PLANS.evening.g[n], ni = PLANS.night.g[n];
+  return `<tr><td>${n}번 ${CROSSWALKS[n].name}</td><td>${(e[1] - e[0]).toFixed(1)}초</td><td>${(ni[1] - ni[0]).toFixed(1)}초</td></tr>`;
+}).join("");
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 let last = 0;
@@ -283,7 +323,7 @@ function frame() {
 
   if (now - last >= 100) {
     last = now;
-    document.getElementById("plan").textContent = `${dateText} · 180초 주기 · 실제 신호를 꼭 확인하세요`;
+    document.getElementById("plan").textContent = `${dateText} · ${segNow(now)} · 차량 녹색 기준`;
 
     for (const n of ORDER) {
       const st = stateNow(n, now), u = ui[n];

@@ -117,14 +117,14 @@
     <button class="x" id="panelClose" aria-label="닫기">×</button>
     <h2>신호 계획 · 측정 근거</h2>
     <table>
-      <thead><tr><th>시간대 (한국 시각)</th><th>주기</th><th>기준 (실측)</th></tr></thead>
+      <thead><tr><th>시간대 (한국 시각)</th><th>주기</th><th>근거 (실측)</th></tr></thead>
       <tbody id="segTable"></tbody>
     </table>
     <table>
-      <thead><tr><th>횡단보도</th><th>녹색</th><th>다음 신호까지 (주간 / 야간)</th></tr></thead>
+      <thead><tr><th>방향</th><th>저녁 녹색</th><th>밤 녹색</th></tr></thead>
       <tbody id="cwTable"></tbody>
     </table>
-    <p class="hint">켜지는 순서: 5 → 1 → 2 → 3 → 4 → 다시 5. 지금은 하루 종일 180초 하나로 계산합니다.</p>
+    <p class="hint">켜지는 순서: 4 → 5 → 1 → 2 → 3 → 다시 4. 시각은 차량 녹색 기준입니다 (보행 녹색은 약 1초 먼저 꺼짐). 낮 계획(오전·낮)은 아직 반영하지 않아 08:04~23:01은 저녁 계획으로 표시합니다.</p>
     <p class="note">계산값이라 실제 신호와 다를 수 있습니다. 건널 때는 반드시 실제 신호등을 보세요.</p>
   </div>
 </div>
