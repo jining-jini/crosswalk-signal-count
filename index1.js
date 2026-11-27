@@ -23,8 +23,17 @@ const ORDER = [4, 5, 1, 2, 3];
 // 시간표 계획 (주기 C초짜리 바퀴가 계속 반복)
 //   base = 그날 0시부터 세어서, 4번 녹색이 켜지는 위치 (C로 나눈 나머지, 초)
 //   g[n] = [녹색 켜짐, 녹색 꺼짐(노란불)]  4번 녹색 켜짐을 0초로 놓은 값
+//   (방향 사이: 노란불 켜지고 4.1초 뒤 다음 방향 녹색)
 const PLANS = {
-  evening: {   // 180초. 11/17 영상(1번 22:56:30.5~22:57:05.5), 11/18 영상(4번 23:01:23.5), 11/17 19:47 보행 영상
+  am: {        // 180초. 11/22(일) 08시 영상, 11/27 10시 영상, 수·목·금 08:49 측정
+    C: 180, base: 115.0, label: "오전 계획",
+    g: { 4: [0, 35.8], 5: [39.9, 64.8], 1: [68.9, 104.2], 2: [108.3, 136.2], 3: [140.3, 175.9] },
+  },
+  midday: {    // 180초. 11/18 3번 영상, 11/19·20 캡처, 11/27 10시 영상
+    C: 180, base: 19.0, label: "낮 계획",
+    g: { 4: [0, 34.9], 5: [39.0, 64.5], 1: [68.6, 104.4], 2: [108.5, 136.5], 3: [140.6, 175.9] },
+  },
+  evening: {   // 180초. 11/17 영상(1번 22:56:30.5~22:57:05.5), 11/18 영상(4번 23:01:23.5)
     C: 180, base: 83.5, label: "저녁 계획",
     g: { 4: [0, 35.0], 5: [40.0, 64.0], 1: [67.0, 102.0], 2: [107.0, 135.0], 3: [138.0, 168.0] },
   },
@@ -35,8 +44,9 @@ const PLANS = {
 };
 
 // 전환 바퀴: 영상에서 직접 잰 녹색 [켜짐, 꺼짐] (매일 같은 시각에 똑같이 일어남)
+// 전환은 4번 녹색부터 한 바퀴를 길게 늘려서 새 계획 위치에 맞춤
 const TRANSITIONS = {
-  t00: {   // 자정 맞춤: 4번 녹색부터 한 바퀴 210초 (평소 170초 + 40초, 방향마다 7~9초씩)
+  t00: {   // 자정 맞춤: 210초 (평소 170 + 40)
     label: "자정 맞춤 바퀴 (210초)", src: "11/19 자정 영상",
     g: {
       4: ["00:01:49.9", "00:02:31.9"],
@@ -46,7 +56,27 @@ const TRANSITIONS = {
       3: ["00:04:39.0", "00:05:15.9"],
     },
   },
-  t23: {   // 저녁 → 밤: 4번 녹색부터 한 바퀴 226초 (방향마다 10~12초씩)
+  t08: {   // 밤 → 오전: 약 225초 (170 + 55)
+    label: "08시 전환 바퀴 (약 225초)", src: "11/22 08시 영상",
+    g: {
+      4: ["08:04:09.8", "08:04:53.0"],
+      5: ["08:04:57.1", "08:05:31.7"],
+      1: ["08:05:35.8", "08:06:20.8"],
+      2: ["08:06:24.9", "08:07:00.8"],
+      3: ["08:07:04.9", "08:07:50.9"],
+    },
+  },
+  t10: {   // 오전 → 낮: 264초 (180 + 84)
+    label: "10시 전환 바퀴 (264초)", src: "11/27 10시 영상",
+    g: {
+      4: ["10:01:55.0", "10:02:47.4"],
+      5: ["10:02:51.5", "10:03:30.4"],
+      1: ["10:03:34.5", "10:04:29.4"],
+      2: ["10:04:33.5", "10:05:17.4"],
+      3: ["10:05:21.5", "10:06:14.9"],
+    },
+  },
+  t23: {   // 저녁 → 밤: 226초
     label: "23시 전환 바퀴 (226초)", src: "11/17·18 23시 영상",
     g: {
       4: ["23:01:23.5", "23:02:08.5"],
@@ -58,19 +88,78 @@ const TRANSITIONS = {
   },
 };
 
-// 하루 시간표 (그날 0시 기준. "24:01:48" 처럼 24시를 넘는 값은 다음날 새벽까지 이어짐)
+// 하루 시간표 (그날 0시 기준. "24:01:48"처럼 24시를 넘는 값은 다음날 새벽까지 이어짐)
 // 경계는 4번 녹색이 켜지기 조금 전으로 잡음 (전환은 항상 4번 녹색부터 시작)
 const DAY_PLAN = [
-  { type: "trans", id: "t00", from: "00:01:48",   to: "00:05:18" },
+  { type: "trans", id: "t00",       from: "00:01:48",   to: "00:05:18" },
   { type: "grid",  plan: "night",   from: "00:05:18",   to: "08:04:08" },
-  { type: "grid",  plan: "evening", from: "08:04:08",   to: "23:01:21.5",
-    note: "낮 계획 미반영", src: "낮(08:04~저녁 전)은 오전·낮 계획이 아직 안 들어가서 저녁 계획으로 표시 — 이 시간엔 틀림" },
-  { type: "trans", id: "t23", from: "23:01:21.5", to: "23:05:08" },
+  { type: "trans", id: "t08",       from: "08:04:08",   to: "08:07:53" },
+  { type: "grid",  plan: "am",      from: "08:07:53",   to: "10:01:53" },
+  { type: "trans", id: "t10",       from: "10:01:53",   to: "10:06:17" },
+  { type: "grid",  plan: "midday",  from: "10:06:17",   to: "15:00:20" },   // 4번 15:00:19 녹색은 확실히 켜짐 (길이만 모름)
+  { type: "unknown", label: "15시 전환 (아직 측정 전)", from: "15:00:20", to: "15:07:21",
+    src: "낮 → 저녁. 4번이 15:00:19 또는 15:03:19부터 64.5초 늘어날 예정 (예측)" },
+  { type: "grid",  plan: "evening", from: "15:07:21",   to: "23:01:21.5" },
+  { type: "trans", id: "t23",       from: "23:01:21.5", to: "23:05:08" },
   { type: "grid",  plan: "night",   from: "23:05:08",   to: "24:01:48" },   // 자정을 넘어 다음날 00:01:48까지
 ];
 
 /* =====================================================================
-   2. 계산  (녹색 구간 목록을 미리 만들어 두고, 지금 시각으로 찾기)
+   2. 시계: 기기 시계 대신 서버 시각에 맞춤
+      HEAD 요청을 여러 번 보내 응답의 Date(초 단위)가 바뀌는 순간을 잡아서,
+      "서버 시각 − 기기 시각" 차이를 0.1초 안쪽으로 구함 (time.ms와 같은 원리)
+   ===================================================================== */
+
+let clockErr = 0;        // 서버 시각 − 기기 시각 (ms). 보정 전에는 0 = 기기 시계 그대로
+let clockAcc = null;     // 보정 정확도 ±ms (null = 아직 보정 안 됨 / 실패)
+const nowMs = () => Date.now() + clockErr;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let syncing = false;
+
+async function syncClock() {
+  if (syncing) return;
+  syncing = true;
+  const url = location.href.split("#")[0];
+  const join = url.includes("?") ? "&" : "?";
+  let lo = -Infinity, hi = Infinity, n = 0;
+  for (let i = 0; i < 18; i++) {
+    const s = Date.now();                          // 보낸 시각 (기기)
+    let res;
+    try { res = await fetch(`${url}${join}sync=${s}${i}`, { method: "HEAD", cache: "no-store" }); }
+    catch (e) { break; }
+    const r = Date.now();                          // 받은 시각 (기기)
+    const d = Date.parse(res.headers.get("Date") || "");   // 서버가 응답을 만든 시각 (초 단위로 잘림)
+    if (!isFinite(d)) break;
+    // 서버 시각은 d ~ d+1초 사이, 그때 기기 시각은 s ~ r 사이 → 차이가 들어갈 수 있는 범위를 좁혀 감
+    lo = Math.max(lo, d - r);
+    hi = Math.min(hi, d + 1000 - s);
+    n++;
+    if (n >= 4 && hi - lo < 150) break;            // 충분히 좁혀지면 끝
+    await sleep(110);                              // 초가 바뀌는 순간을 지나가도록 조금씩 간격
+  }
+  if (n >= 2) {
+    clockErr = (lo + hi) / 2;
+    clockAcc = Math.abs(hi - lo) / 2;
+  }
+  syncing = false;
+  showSyncInfo();
+}
+
+function showSyncInfo() {
+  const el = document.getElementById("syncInfo");
+  if (!el) return;
+  if (clockAcc === null) { el.textContent = "시계: 서버 시각을 못 받아서 기기 시계를 그대로 씁니다."; return; }
+  const dev = -clockErr / 1000;   // 기기가 얼마나 빠른지 (+) / 느린지 (−)
+  el.textContent = `시계: 서버 시각에 맞춤 (±${(clockAcc / 1000).toFixed(2)}초). ` +
+    `이 기기 시계는 ${Math.abs(dev).toFixed(2)}초 ${dev >= 0 ? "빠름" : "느림"}.`;
+}
+
+syncClock();
+setInterval(syncClock, 10 * 60 * 1000);                        // 10분마다 다시 맞춤
+document.addEventListener("visibilitychange", () => { if (!document.hidden) syncClock(); });   // 다시 열면 맞춤
+
+/* =====================================================================
+   3. 계산  (녹색 구간 목록을 미리 만들어 두고, 지금 시각으로 찾기)
    ===================================================================== */
 
 const KST = 9 * 3600 * 1000;
@@ -80,11 +169,13 @@ const dayStartOf = ms => ms - todOf(ms) * 1000;                        // 그날
 
 for (const seg of DAY_PLAN) { seg.a = sec(seg.from); seg.b = sec(seg.to); }
 
-// 하루치 녹색 구간 만들기. d0 = 그날 한국 0시 (ms)
+// 하루치 녹색 구간 만들기. d0 = 그날 한국 0시 (ms). 모르는 구간은 unk:true 로 표시
 function buildDay(d0, out, segs) {
   for (const seg of DAY_PLAN) {
     segs.push({ a: d0 + seg.a * 1000, b: d0 + seg.b * 1000, seg });
-    if (seg.type === "trans") {
+    if (seg.type === "unknown") {
+      for (const n of ORDER) out[n].push({ on: d0 + seg.a * 1000, off: d0 + seg.b * 1000, unk: true });
+    } else if (seg.type === "trans") {
       const T = TRANSITIONS[seg.id];
       for (const n of ORDER) {
         const [on, off] = T.g[n];
@@ -103,8 +194,8 @@ function buildDay(d0, out, segs) {
 
 // 어제~모레 구간을 만들어 두고, 날짜가 바뀌면 다시 만듦
 let cache = { day: null, g: null, segs: null };
-function ensure(nowMs) {
-  const d0 = dayStartOf(nowMs);
+function ensure(t) {
+  const d0 = dayStartOf(t);
   if (cache.day === d0) return;
   const g = { 1: [], 2: [], 3: [], 4: [], 5: [] }, segs = [];
   for (let k = -1; k <= 2; k++) buildDay(d0 + k * 86400 * 1000, g, segs);
@@ -112,33 +203,43 @@ function ensure(nowMs) {
   cache = { day: d0, g, segs };
 }
 
-// 지금 n번 상태: 녹색인지, 남은 초, 다음·다다음 녹색 켜짐
-function stateNow(n, nowMs) {
-  ensure(nowMs);
-  const list = cache.g[n];
-  let green = false, left = 0;
+// 지금 n번 상태: 녹색인지, 남은 초, 다음·다다음 녹색 켜짐 (모르면 null)
+function stateNow(n, t) {
+  ensure(t);
+  let green = false, left = 0, inUnk = false;
   const next = [];
-  for (const iv of list) {
-    if (iv.on <= nowMs && nowMs < iv.off) { green = true; left = (iv.off - nowMs) / 1000; }
-    if (iv.on > nowMs) { next.push(iv.on); if (next.length === 2) break; }
+  for (const iv of cache.g[n]) {
+    if (iv.off <= t) continue;                                   // 이미 지난 구간
+    if (iv.unk) {                                                // 모르는 구간: 그 안에 녹색이 있을 수 있음
+      if (iv.on <= t) inUnk = true;
+      next.push(null);
+    } else if (iv.on <= t) {
+      green = true; left = (iv.off - t) / 1000;                   // 지금 녹색
+      continue;
+    } else {
+      next.push(iv.on);
+    }
+    if (next.length === 2) break;
   }
-  if (!green) left = (next[0] - nowMs) / 1000;
-  return { known: true, green, left, next };
+  const known = !inUnk && (green || next[0] != null);
+  if (known && !green) left = (next[0] - t) / 1000;
+  return { known, green, left, next };
 }
 
 // 지금 어느 구간인지 (화면 아래 줄 표시용)
-function segNow(nowMs) {
-  ensure(nowMs);
-  const s = cache.segs.find(x => x.a <= nowMs && nowMs < x.b);
+function segNow(t) {
+  ensure(t);
+  const s = cache.segs.find(x => x.a <= t && t < x.b);
   if (!s) return "";
   const seg = s.seg;
+  if (seg.type === "unknown") return seg.label;
   if (seg.type === "trans") return TRANSITIONS[seg.id].label;
   const P = PLANS[seg.plan];
-  return `${P.label} (${P.C}초)` + (seg.note ? ` · ${seg.note}` : "");
+  return `${P.label} (${P.C}초)`;
 }
 
 /* =====================================================================
-   3. 지도 확대·이동 (브라우저 확대 대신 직접 처리 → 아래 시계는 크기 그대로)
+   4. 지도 확대·이동 (브라우저 확대 대신 직접 처리 → 아래 시계는 크기 그대로)
    ===================================================================== */
 
 const pz = document.getElementById("pz");          // 손가락을 받는 창
@@ -265,7 +366,7 @@ document.getElementById("panelClose").addEventListener("click", () => panel.clas
 document.addEventListener("keydown", e => { if (e.key === "Escape") panel.classList.add("hide"); });
 
 /* =====================================================================
-   4. 화면
+   5. 화면
    ===================================================================== */
 
 const pad = (x, n = 2) => String(x).padStart(n, "0");
@@ -299,21 +400,23 @@ for (const n of [1, 2, 3, 4, 5]) {
 // 근거 표
 const hm = s => { const v = sec(s) % 86400; return `${pad(Math.floor(v / 3600))}:${pad(Math.floor(v / 60) % 60)}`; };
 document.getElementById("segTable").innerHTML = DAY_PLAN.map(s => {
-  const T = s.type === "trans" ? TRANSITIONS[s.id] : null, P = s.type === "grid" ? PLANS[s.plan] : null;
-  const len = T ? "한 바퀴만 길게" : P.C + "초";
-  const src = T ? T.src : (s.src || (s.plan === "night" ? "0시 기준 4번 녹색 149.8초째, 11/18·19 영상" : "11/17·18 영상"));
-  return `<tr><td>${hm(s.from)} ~ ${hm(s.to)}<br><small>${T ? T.label : P.label}</small></td><td>${len}</td><td>${src}</td></tr>`;
+  let name, len, src;
+  if (s.type === "unknown") { name = s.label; len = "?"; src = s.src; }
+  else if (s.type === "trans") { const T = TRANSITIONS[s.id]; name = T.label; len = "한 바퀴만 길게"; src = T.src; }
+  else { const P = PLANS[s.plan]; name = P.label; len = P.C + "초"; src = `4번 녹색 = 0시 기준 ${P.C}초 칸의 ${P.base}초째`; }
+  return `<tr><td>${hm(s.from)} ~ ${hm(s.to)}<br><small>${name}</small></td><td>${len}</td><td>${src}</td></tr>`;
 }).join("");
-document.getElementById("cwTable").innerHTML = ORDER.map(n => {
-  const e = PLANS.evening.g[n], ni = PLANS.night.g[n];
-  return `<tr><td>${n}번 ${CROSSWALKS[n].name}</td><td>${(e[1] - e[0]).toFixed(1)}초</td><td>${(ni[1] - ni[0]).toFixed(1)}초</td></tr>`;
-}).join("");
+const glen = (p, n) => (PLANS[p].g[n][1] - PLANS[p].g[n][0]).toFixed(1);
+document.getElementById("cwTable").innerHTML = ORDER.map(n =>
+  `<tr><td>${n}번 ${CROSSWALKS[n].name}</td><td>${glen("am", n)}</td><td>${glen("midday", n)}</td>` +
+  `<td>${glen("evening", n)}</td><td>${glen("night", n)}</td></tr>`).join("");
+showSyncInfo();
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 let last = 0;
 
 function frame() {
-  const now = Date.now();                 // 보는 사람 기기의 시계를 매번 새로 읽음
+  const now = nowMs();                    // 서버 시각에 맞춘 지금 시각
   const tod = todOf(now);
   const k = new Date(now + KST);
 
@@ -321,19 +424,21 @@ function frame() {
   document.getElementById("clock").innerHTML = `${hms(now)}<small>.${Math.floor(k.getUTCMilliseconds() / 100)}</small>`;
   const dateText = `${k.getUTCFullYear()}.${pad(k.getUTCMonth() + 1)}.${pad(k.getUTCDate())} (${WEEK[k.getUTCDay()]})`;
 
-  if (now - last >= 100) {
+  if (now - last >= 100 || now < last) {
     last = now;
-    document.getElementById("plan").textContent = `${dateText} · ${segNow(now)} · 차량 녹색 기준`;
+    const sync = clockAcc === null ? "기기 시계" : "서버 시각";
+    document.getElementById("plan").textContent = `${dateText} · ${segNow(now)} · 차량 녹색 · ${sync}`;
 
     for (const n of ORDER) {
       const st = stateNow(n, now), u = ui[n];
       u.sig.classList.toggle("unk", !st.known);
-      u.sig.classList.toggle("go", st.green === true);
+      u.sig.classList.toggle("go", st.known && st.green === true);
       const txt = st.known ? countText(st.left) : "?";
       u.dot.textContent = txt;
       u.dot.classList.toggle("long", txt.length > 2);
-      u.l1.textContent = st.next[0] ? hmsR(st.next[0]) : "";   // 다음 녹색
-      u.l2.textContent = st.next[1] ? hmsR(st.next[1]) : "";   // 다다음 녹색
+      const show = x => (x === undefined ? "" : x === null ? "?" : hmsR(x));
+      u.l1.textContent = show(st.next[0]);   // 다음 녹색
+      u.l2.textContent = show(st.next[1]);   // 다다음 녹색
     }
   }
   requestAnimationFrame(frame);
