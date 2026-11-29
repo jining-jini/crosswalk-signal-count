@@ -33,16 +33,12 @@ const PLANS = {
     C: 180, base: 19.0, label: "낮 계획",
     g: { 4: [0, 34.9], 5: [39.0, 64.5], 1: [68.6, 104.4], 2: [108.5, 136.5], 3: [140.6, 175.9] },
   },
-  evening: {   // 180초. 11/17 영상(1번 22:56:30.5~22:57:05.5), 11/18 영상(4번 23:01:23.5)
+  evening: {   // 180초. 차량 4번·1번 실측(11/18·11/17 영상), 5·2·3번은 11/17 19:47 보행 영상 − D
     C: 180, base: 83.5, label: "저녁 계획",
-    g: { 4: [0, 35.0], 5: [40.0, 64.0], 1: [67.0, 102.0], 2: [107.0, 135.0], 3: [138.0, 168.0] },
+    g: { 4: [0, 34.1], 5: [38.2, 63.0], 1: [67.0, 102.1], 2: [106.2, 134.1], 3: [138.2, 175.9] },
   },
-  evening_we: {  // 180초. 주말 낮~저녁 (토 13:29·17:05, 일 18:56 캡처): 평일 저녁보다 약 1.2초 늦음
-    C: 180, base: 84.7, label: "주말 저녁 계획",
-    g: { 4: [0, 35.0], 5: [40.0, 64.0], 1: [67.0, 102.0], 2: [107.0, 135.0], 3: [138.0, 168.0] },
-  },
-  night: {     // 170초. 11/18 23시 영상 + 11/19 자정 영상 (매일 0시 기준으로 같은 위치)
-    C: 170, base: 149.8, label: "밤 계획",
+  night: {     // 170초. 매일 0시 기준으로 같은 위치. 11/29 밤 영상 5개 (11/17 밤 보행 영상과도 맞음)
+    C: 170, base: 148.9, label: "밤 계획",
     g: { 4: [0, 33.95], 5: [38.05, 63.0], 1: [67.1, 101.0], 2: [105.1, 133.0], 3: [137.1, 166.0] },
   },
 };
@@ -92,23 +88,19 @@ const TRANSITIONS = {
   },
 };
 
-// 보행 녹색 (실제로 보여 주는 값). 차량 녹색이 켜지고 δ초 뒤에 켜져서 G초 동안 녹색
-//   180초 계획: 11/17 19:47 보행 영상 (저녁)  → 오전·낮도 같은 값 사용
-//   170초 계획: 11/14 06:24 보행 영상 (밤)
-//   전환 바퀴: 차량 녹색만 길어지고 보행 녹색은 전환 직전 계획과 같음 (차량 녹색 시작 기준으로 붙임)
+// 보행 녹색 (실제로 보여 주는 값) = 차량 녹색이 켜지고 D초 뒤에 켜져서 G초 동안 녹색
+//   D: 11/29 밤 영상 5개 (차량·보행 한 화면, 프레임 단위 ±0.03초). 모든 계획에 같은 값 사용
+//      (보행 녹색은 차량 노란불보다 0.2초 먼저 꺼짐)
+//   G: 보행 녹색 길이 (11/14·11/17·11/29 영상, 0.1초 안으로 같음)
+//   전환 바퀴: 차량 녹색만 길어지고 보행 녹색 길이는 그대로
 const PED = {
-  p180: { d: { 4: 1.2, 5: 1.2, 1: 1.2, 2: 1.2, 3: 1.2 },
-          G: { 4: 32.82, 5: 21.83, 1: 32.80, 2: 25.79, 3: 27.80 } },
-  p170: { d: { 4: 0.13, 5: 2.08, 1: 0.10, 2: 1.11, 3: 0.10 },
-          G: { 4: 32.82, 5: 21.87, 1: 32.80, 2: 25.79, 3: 27.80 } },
+  D: { 4: 1.0, 5: 3.0, 1: 1.0, 2: 2.0, 3: 1.0 },
+  G: { 4: 32.8, 5: 21.85, 1: 32.8, 2: 25.8, 3: 27.8 },
 };
-// 어느 보행 값을 쓰는지 (전환 바퀴는 전환 직전 계획을 따름)
-const PED_OF = { am: "p180", midday: "p180", evening: "p180", evening_we: "p180", night: "p170",
-                 t00: "p170", t08: "p170", t10: "p180", t23: "p180" };
 // 차량 녹색 켜짐 시각(ms) → 보행 녹색 구간
-const pedIv = (key, n, vOnMs) => {
-  const P = PED[PED_OF[key]], on = vOnMs + P.d[n] * 1000;
-  return { on, off: on + P.G[n] * 1000 };
+const pedIv = (n, vOnMs) => {
+  const on = vOnMs + PED.D[n] * 1000;
+  return { on, off: on + PED.G[n] * 1000 };
 };
 
 // 하루 시간표 (그날 0시 기준. "24:01:48"처럼 24시를 넘는 값은 다음날 새벽까지 이어짐)
@@ -128,16 +120,16 @@ const WEEKDAY_PLAN = [
   { type: "grid",  plan: "night",   from: "23:05:08",   to: "24:01:48" },   // 자정을 넘어 다음날 00:01:48까지
 ];
 
-// 주말 (토·일): 오전까지는 평일과 같고, 10시에 오전 → 주말 저녁 계획으로 바로 넘어감 (낮 계획 없음)
+// 주말 (토·일): 오전까지는 평일과 같고, 10시에 오전 → 저녁 계획으로 바로 넘어감 (낮 계획 없음)
 const WEEKEND_PLAN = [
   { type: "trans", id: "t00",       from: "00:01:48",   to: "00:05:18" },
   { type: "grid",  plan: "night",   from: "00:05:18",   to: "08:04:08" },
   { type: "trans", id: "t08",       from: "08:04:08",   to: "08:07:53" },
   { type: "grid",  plan: "am",      from: "08:07:53",   to: "10:01:56" },   // 4번 10:01:55 녹색은 확실히 켜짐
   { type: "unknown", label: "10시 전환 (주말, 아직 측정 전)", from: "10:01:56", to: "10:10:23",
-    src: "오전 → 주말 저녁. 4번 위치를 30.3초 당기거나 149.7초 미는 바퀴 (모양 모름)" },
-  { type: "grid",  plan: "evening_we", from: "10:10:23", to: "23:01:22.7" },
-  { type: "trans", id: "t23", shift: 1.2, from: "23:01:22.7", to: "23:05:08" },   // 평일 23시 바퀴를 1.2초 늦춰서 사용
+    src: "오전 → 저녁. 4번 위치를 31.5초 당기거나 148.5초 미는 바퀴 (모양 모름)" },
+  { type: "grid",  plan: "evening", from: "10:10:23", to: "23:01:21.5" },
+  { type: "trans", id: "t23",       from: "23:01:21.5", to: "23:05:08" },
   { type: "grid",  plan: "night",   from: "23:05:08",   to: "24:01:48" },
 ];
 const DAY_PLANS = { weekday: WEEKDAY_PLAN, weekend: WEEKEND_PLAN };
@@ -219,14 +211,14 @@ function buildDay(d0, out, segs) {
       const T = TRANSITIONS[seg.id];
       for (const n of ORDER) {
         const [on] = T.g[n];                                  // 차량 녹색 켜짐 (영상 실측)
-        out[n].push(pedIv(seg.id, n, d0 + (sec(on) + (seg.shift || 0)) * 1000));
+        out[n].push(pedIv(n, d0 + (sec(on) + (seg.shift || 0)) * 1000));
       }
     } else {
       const P = PLANS[seg.plan];
       for (const n of ORDER) {
         const [r0] = P.g[n];
         let t = P.base + r0 + Math.ceil((seg.a - P.base - r0) / P.C) * P.C;   // 구간 안 첫 차량 녹색
-        for (; t < seg.b; t += P.C) out[n].push(pedIv(seg.plan, n, d0 + t * 1000));
+        for (; t < seg.b; t += P.C) out[n].push(pedIv(n, d0 + t * 1000));
       }
     }
   }
@@ -261,7 +253,7 @@ function stateNow(n, t) {
     }
     if (next.length === 2) break;
   }
-  const known = !inUnk && (green || next[0] != null);
+  const known = green || (!inUnk && next[0] != null);   // 확실히 아는 녹색이면 "?" 구간과 겹쳐도 표시
   if (known && !green) left = (next[0] - t) / 1000;
   return { known, green, left, next };
 }
@@ -450,7 +442,7 @@ document.getElementById("segTable").innerHTML =
   `<tr><td colspan="3"><b>평일 (월~금)</b></td></tr>` + WEEKDAY_PLAN.map(segRow).join("") +
   `<tr><td colspan="3"><b>주말 (토·일)</b></td></tr>` + WEEKEND_PLAN.map(segRow).join("");
 document.getElementById("cwTable").innerHTML = ORDER.map(n =>
-  `<tr><td>${n}번 ${CROSSWALKS[n].name}</td><td>${PED.p180.G[n].toFixed(1)}초</td><td>${PED.p170.G[n].toFixed(1)}초</td></tr>`).join("");
+  `<tr><td>${n}번 ${CROSSWALKS[n].name}</td><td>${PED.G[n].toFixed(1)}초</td><td>${PED.D[n].toFixed(1)}초 뒤</td></tr>`).join("");
 showSyncInfo();
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
