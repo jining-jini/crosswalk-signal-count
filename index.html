@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 브라우저 자체 확대는 막고, 지도 확대는 직접 처리 (그래야 아래 시계 크기가 그대로 유지됨) -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>개신오거리 보행신호</title>
+<title>개신오거리 신호등</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -84,7 +84,8 @@
     padding:14px 16px 16px; box-shadow:0 8px 28px rgba(0,0,0,.25);
   }
   .panel.hide{ display:none; }
-  .panel h2{ font-size:15px; font-weight:700; margin:0 36px 4px 0; }
+  .panel h2{ font-size:15px; font-weight:700; margin:18px 0 0; }
+  .panel > p:first-of-type{ margin:0 36px 0 0; }   /* 맨 위 글이 닫기(×) 버튼과 겹치지 않게 */
   .panel .x{ position:absolute; top:8px; right:8px; width:34px; height:34px; border:0; border-radius:50%;
              background:transparent; color:var(--muted); font-size:22px; cursor:pointer; }
   table{ width:100%; border-collapse:collapse; margin-top:10px; font-size:12.5px; }
@@ -110,23 +111,47 @@
 <div class="viewer" id="viewer">
   <div class="pz" id="pz"><div class="stage" id="stage"></div></div>
 
-  <button class="fab" id="infoBtn" aria-label="측정 근거 보기">i</button>
+  <button class="fab" id="infoBtn" aria-label="시간표 보기">i</button>
   <button class="fab" id="homeBtn" aria-label="오거리 가운데로">⌖</button>
 
   <div class="panel hide" id="panel">
     <button class="x" id="panelClose" aria-label="닫기">×</button>
-    <h2>신호 계획 · 측정 근거</h2>
-    <table>
-      <thead><tr><th>시간대 (한국 시각)</th><th>주기</th><th>근거 (실측)</th></tr></thead>
-      <tbody id="segTable"></tbody>
-    </table>
-    <table>
-      <thead><tr><th>방향</th><th>보행 녹색 길이</th><th>차량 녹색 → 보행 녹색</th></tr></thead>
-      <tbody id="cwTable"></tbody>
-    </table>
-    <p class="hint">켜지는 순서: 4 → 5 → 1 → 2 → 3 → 다시 4. 시각은 보행 녹색 기준입니다. 전환 바퀴(차량 녹색이 길어지는 바퀴)에서도 보행 녹색 길이는 평소와 같습니다. 아직 측정 전인 주말 10시 전환(10:02~10:10)은 "?"로 표시합니다. 공휴일은 평일로 계산합니다.</p>
+    <p class="hint">아직 측정 전인 주말 10시 전환(10:02~10:10)은 "?"로 표시할게요... (양해바람!) 공휴일은 평일로 계산할게유.</p>
     <p class="hint" id="syncInfo"></p>
-    <p class="note">계산값이라 실제 신호와 다를 수 있습니다. 건널 때는 반드시 실제 신호등을 보세요.</p>
+    <p class="note">계산값이라 실제 신호와 다를 수 있슴다. 건널 때는 꼭꼭 실제 신호등을 보세요 :D </p>
+    <p class="note">문제 발생 시 @hyo_ojjis 로 연락주세요... 아마 없어야함. </p>
+
+    <h2>평일 시간표 (월~금)</h2>
+    <table>
+      <thead><tr><th>시간</th><th>내용</th></tr></thead>
+      <tbody>
+        <tr><td>00:02 ~ 00:05</td><td>자정 맞춤 바퀴</td></tr>
+        <tr><td>00:05 ~ 08:04</td><td>새벽 사이클 (170s)</td></tr>
+        <tr><td>08:04 ~ 08:08</td><td>08시 전환</td></tr>
+        <tr><td>08:08 ~ 10:02</td><td>오전 사이클 (180s)</td></tr>
+        <tr><td>10:02 ~ 10:06</td><td>10시 전환</td></tr>
+        <tr><td>10:06 ~ 15:30</td><td>낮 사이클 (180s)</td></tr>
+        <tr><td>15:30 ~ 15:34</td><td>15:30 전환</td></tr>
+        <tr><td>15:34 ~ 23:01</td><td>저녁 사이클 (180s)</td></tr>
+        <tr><td>23:01 ~ 23:05</td><td>23시 전환</td></tr>
+        <tr><td>23:05 ~ 00:02</td><td>새벽 사이클 (170s)</td></tr>
+      </tbody>
+    </table>
+
+    <h2>주말 시간표 (토·일)</h2>
+    <table>
+      <thead><tr><th>시간</th><th>내용</th></tr></thead>
+      <tbody>
+        <tr><td>00:02 ~ 00:05</td><td>자정 맞춤 바퀴</td></tr>
+        <tr><td>00:05 ~ 08:04</td><td>새벽 사이클 (170s)</td></tr>
+        <tr><td>08:04 ~ 08:08</td><td>08시 전환</td></tr>
+        <tr><td>08:08 ~ 10:02</td><td>오전 사이클 (180s)</td></tr>
+        <tr><td>10:02 ~ 10:10</td><td>10시 전환 (측정 전)</td></tr>
+        <tr><td>10:10 ~ 23:01</td><td>저녁 사이클 (180s)</td></tr>
+        <tr><td>23:01 ~ 23:05</td><td>23시 전환</td></tr>
+        <tr><td>23:05 ~ 00:02</td><td>새벽 사이클 (170s)</td></tr>
+      </tbody>
+    </table>
   </div>
 </div>
 

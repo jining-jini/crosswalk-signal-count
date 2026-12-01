@@ -6,9 +6,9 @@
 const CROSSWALKS = {
   1: { name: "정문약국 앞",   x: 46.3, y: 41.1, tx: 50.6, ty: 37.9 },
   2: { name: "빽다방 앞",     x: 64.0, y: 46.9, tx: 68.2, ty: 43.6 },
-  3: { name: "집 앞",         x: 60.3, y: 57.8, tx: 62.8, ty: 60.2 },
+  3: { name: "고가도로 밑",   x: 60.3, y: 57.8, tx: 62.8, ty: 60.2 },
   4: { name: "대학약국 쪽",   x: 44.8, y: 57.5, tx: 42.0, ty: 60.6 },
-  5: { name: "충북대병원 쪽", x: 38.0, y: 46.7, tx: 32.9, ty: 49.8 },
+  5: { name: "학교 안 (충대병원)", x: 38.0, y: 46.7, tx: 32.9, ty: 49.8 },
 };
 
 // 처음 열었을 때 화면 한가운데에 올 지점 = 오거리 중심 (횡단보도 5개 위치의 평균)
@@ -439,20 +439,6 @@ for (const n of [1, 2, 3, 4, 5]) {
   ui[n] = { sig, dot: sig.querySelector(".dot"), l1: times.querySelector(".l1"), l2: times.querySelector(".l2") };
 }
 
-// 근거 표
-const hm = s => { const v = sec(s) % 86400; return `${pad(Math.floor(v / 3600))}:${pad(Math.floor(v / 60) % 60)}`; };
-const segRow = s => {
-  let name, len, src;
-  if (s.type === "unknown") { name = s.label; len = "?"; src = s.src; }
-  else if (s.type === "trans") { const T = TRANSITIONS[s.id]; name = T.label; len = "한 바퀴만 길게"; src = T.src; }
-  else { const P = PLANS[s.plan]; name = P.label; len = P.C + "초"; src = `4번 녹색 = 0시 기준 ${P.C}초 칸의 ${P.base}초째`; }
-  return `<tr><td>${hm(s.from)} ~ ${hm(s.to)}<br><small>${name}</small></td><td>${len}</td><td>${src}</td></tr>`;
-};
-document.getElementById("segTable").innerHTML =
-  `<tr><td colspan="3"><b>평일 (월~금)</b></td></tr>` + WEEKDAY_PLAN.map(segRow).join("") +
-  `<tr><td colspan="3"><b>주말 (토·일)</b></td></tr>` + WEEKEND_PLAN.map(segRow).join("");
-document.getElementById("cwTable").innerHTML = ORDER.map(n =>
-  `<tr><td>${n}번 ${CROSSWALKS[n].name}</td><td>${PED.G[n].toFixed(1)}초</td><td>${PED.D[n].toFixed(1)}초 뒤</td></tr>`).join("");
 showSyncInfo();
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
