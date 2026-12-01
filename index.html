@@ -73,7 +73,7 @@
     box-shadow:0 2px 8px rgba(0,0,0,.18); cursor:pointer; padding:0;
   }
   #infoBtn{ top:calc(12px + env(safe-area-inset-top)); }
-  #homeBtn{ top:calc(62px + env(safe-area-inset-top)); }
+  #homeBtn{ top:calc(62px + env(safe-area-inset-top)); padding-bottom:3px; }   /* ⌖ 기호가 아래로 처져 보여서 1.5px 올림 */
 
   /* ---------- 정보 창: 측정 근거 ---------- */
   .panel{
@@ -115,7 +115,7 @@
 
   <div class="panel hide" id="panel">
     <button class="x" id="panelClose" aria-label="닫기">×</button>
-    <h2>신호 계획</h2>
+    <h2>신호 계획 · 측정 근거</h2>
     <table>
       <thead><tr><th>시간대 (한국 시각)</th><th>주기</th><th>근거 (실측)</th></tr></thead>
       <tbody id="segTable"></tbody>
@@ -124,10 +124,9 @@
       <thead><tr><th>방향</th><th>보행 녹색 길이</th><th>차량 녹색 → 보행 녹색</th></tr></thead>
       <tbody id="cwTable"></tbody>
     </table>
-    <p class="hint">아직 측정 전인 전환(평일 15:00~15:07, 주말 10:02~10:10)은 "?"로 표시할게요.. 일단 공휴일도 평일로 계산! </p>
+    <p class="hint">켜지는 순서: 4 → 5 → 1 → 2 → 3 → 다시 4. 시각은 보행 녹색 기준입니다. 전환 바퀴(차량 녹색이 길어지는 바퀴)에서도 보행 녹색 길이는 평소와 같습니다. 아직 측정 전인 주말 10시 전환(10:02~10:10)은 "?"로 표시합니다. 공휴일은 평일로 계산합니다.</p>
     <p class="hint" id="syncInfo"></p>
-    <p class="note">계산값이라 실제 신호와 다를 수 있어요... 건널 때는 꼭 꼭 실제 신호등을 보세요 :D </p>
-    <p class="note">평일 15시, 주말 10시 근처를 제외한 ##안 맞는 신호 발견시## 문의 주세요! (@hyo_ojjis) </p>
+    <p class="note">계산값이라 실제 신호와 다를 수 있습니다. 건널 때는 반드시 실제 신호등을 보세요.</p>
   </div>
 </div>
 

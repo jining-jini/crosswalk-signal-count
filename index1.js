@@ -76,6 +76,16 @@ const TRANSITIONS = {
       3: ["10:05:21.5", "10:06:14.9"],
     },
   },
+  t1530: { // 낮 → 저녁: 244.5초 (180 + 64.5). 1번은 프레임 단위, 5번·3번은 손 표시라 ±1.5초
+    label: "15:30 전환 바퀴 (244.5초)", src: "12/1 15:30 영상",
+    g: {
+      4: ["15:30:19.0", "15:31:05.4"],
+      5: ["15:31:09.5", "15:31:46.5"],
+      1: ["15:31:50.6", "15:32:39.7"],
+      2: ["15:32:43.8", "15:33:22.4"],
+      3: ["15:33:26.5", "15:34:19.4"],
+    },
+  },
   t23: {   // 저녁 → 밤: 226초
     label: "23시 전환 바퀴 (226초)", src: "11/17·18 23시 영상",
     g: {
@@ -112,10 +122,9 @@ const WEEKDAY_PLAN = [
   { type: "trans", id: "t08",       from: "08:04:08",   to: "08:07:53" },
   { type: "grid",  plan: "am",      from: "08:07:53",   to: "10:01:53" },
   { type: "trans", id: "t10",       from: "10:01:53",   to: "10:06:17" },
-  { type: "grid",  plan: "midday",  from: "10:06:17",   to: "15:00:20" },   // 4번 15:00:19 녹색은 확실히 켜짐 (길이만 모름)
-  { type: "unknown", label: "15시 전환 (아직 측정 전)", from: "15:00:20", to: "15:07:21",
-    src: "낮 → 저녁. 4번이 15:00:19 또는 15:03:19부터 64.5초 늘어날 예정 (예측)" },
-  { type: "grid",  plan: "evening", from: "15:07:21",   to: "23:01:21.5" },
+  { type: "grid",  plan: "midday",  from: "10:06:17",   to: "15:30:17" },
+  { type: "trans", id: "t1530",     from: "15:30:17",   to: "15:34:21.5" },
+  { type: "grid",  plan: "evening", from: "15:34:21.5", to: "23:01:21.5" },
   { type: "trans", id: "t23",       from: "23:01:21.5", to: "23:05:08" },
   { type: "grid",  plan: "night",   from: "23:05:08",   to: "24:01:48" },   // 자정을 넘어 다음날 00:01:48까지
 ];
@@ -279,6 +288,7 @@ const stage = document.getElementById("stage");    // 지도 판 (1000 x 1333px 
 const W0 = 1000, H0 = W0 * 4 / 3;
 const MAX_FIRST_W = 760;   // 넓은 화면(컴퓨터)에서 처음 지도 너비 상한 (px)
 const MAX_ZOOM = 5;        // 처음 크기의 몇 배까지 확대
+const HOME_ZOOM = 1.2;     // 처음 화면(과 ⌖ 버튼)은 화면을 꽉 채운 크기의 120%로 시작
 
 let vw = 0, vh = 0;                  // 창 크기
 let s = 1, tx = 0, ty = 0;           // 지금 배율, 이동량
@@ -312,7 +322,7 @@ function applyView() {
 // 오거리 중심을 화면 한가운데로
 function goHome() {
   measure();
-  s = sFirst;
+  s = sFirst * HOME_ZOOM;
   tx = vw / 2 - (CENTER.x / 100) * W0 * s;
   ty = vh / 2 - (CENTER.y / 100) * H0 * s;
   applyView();
