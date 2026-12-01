@@ -439,6 +439,9 @@ for (const n of [1, 2, 3, 4, 5]) {
   ui[n] = { sig, dot: sig.querySelector(".dot"), l1: times.querySelector(".l1"), l2: times.querySelector(".l2") };
 }
 
+// 방향별 보행 녹색 길이, 차량 → 보행 딜레이 표 (정보 창 맨 밑)
+document.getElementById("cwTable").innerHTML = ORDER.map(n =>
+  `<tr><td>${n}번 ${CROSSWALKS[n].name}</td><td>${PED.G[n].toFixed(1)}초</td><td>${PED.D[n].toFixed(1)}초 뒤</td></tr>`).join("");
 showSyncInfo();
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
